@@ -2537,40 +2537,6 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
     const rivoraQrEndpoint = "https://vvzjecoegcpzmlhqjwpu.supabase.co/functions/v1/knowledge-graph";
     const rivoraQrPublishableKey = "sb_publishable_6kW6wqf70UwlzAVJQ18jLw_QP1st4s6";
     const rivoraQrCanvases = new Map();
-    let rivoraQrLibraryPromise = null;
-
-    function rivoraLoadQrLibrary() {
-      if (window.QRCode && typeof window.QRCode.toCanvas === "function") return Promise.resolve(window.QRCode);
-      if (rivoraQrLibraryPromise) return rivoraQrLibraryPromise;
-      rivoraQrLibraryPromise = new Promise((resolve, reject) => {
-        // Try independent public CDNs. A blocked first CDN must not leave both QR canvases blank.
-        const sources = [
-          "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js",
-          "https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.4/qrcode.min.js",
-          "https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"
-        ];
-        let index = 0;
-        const tryNext = () => {
-          if (window.QRCode && typeof window.QRCode.toCanvas === "function") { resolve(window.QRCode); return; }
-          if (index >= sources.length) { reject(new Error("QR library could not be loaded from available CDNs")); return; }
-          const script = document.createElement("script");
-          script.src = sources[index++];
-          script.async = true;
-          script.onload = () => {
-            if (window.QRCode && typeof window.QRCode.toCanvas === "function") resolve(window.QRCode);
-            else { script.remove(); tryNext(); }
-          };
-          script.onerror = () => { script.remove(); tryNext(); };
-          document.head.append(script);
-        };
-        tryNext();
-      }).catch(error => {
-        // Permit a later page retry instead of caching a permanently rejected promise.
-        rivoraQrLibraryPromise = null;
-        throw error;
-      });
-      return rivoraQrLibraryPromise;
-    }
 
     function rivoraPermanentQrUrl(movieId, qrType) {
       const url = new URL(window.location.pathname, window.location.origin);
@@ -2587,17 +2553,54 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
         return;
       }
       try {
-        const QR = await rivoraLoadQrLibrary();
         for (const qrType of ["knowledge_card", "premium_cinematic_card"]) {
           const canvasId = qrType === "knowledge_card" ? "rivoraKnowledgeQrCanvas" : "rivoraPremiumQrCanvas";
           const canvas = document.getElementById(canvasId);
           if (!canvas) continue;
-          await new Promise((resolve, reject) => QR.toCanvas(canvas, rivoraPermanentQrUrl(movieId, qrType), { width: 220, margin: 2, errorCorrectionLevel: "H", color: { dark: "#111827", light: "#FFFFFF" } }, error => error ? reject(error) : resolve()));
-          rivoraQrCanvases.set(qrType, canvas);
+          const targetUrl = rivoraPermanentQrUrl(movieId, qrType);
+          const response = await fetch(rivoraQrEndpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: rivoraQrPublishableKey,
+              Authorization: "Bearer " + rivoraQrPublishableKey
+            },
+            body: JSON.stringify({
+              action: "render_permanent_qr_svg",
+              movie_id: movieId,
+              qr_type: qrType,
+              target_url: targetUrl
+            }),
+            cache: "no-store"
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.success !== true || typeof data.svg !== "string" || !data.svg.includes("<svg")) {
+            throw new Error(data.error || "QR image service returned an invalid response");
+          }
+          const svgBlob = new Blob([data.svg], { type: "image/svg+xml;charset=utf-8" });
+          const svgUrl = URL.createObjectURL(svgBlob);
+          try {
+            const image = new Image();
+            await new Promise((resolve, reject) => {
+              image.onload = resolve;
+              image.onerror = () => reject(new Error("QR image could not be displayed"));
+              image.src = svgUrl;
+            });
+            canvas.width = 440;
+            canvas.height = 440;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Canvas is not available in this browser");
+            context.fillStyle = "#FFFFFF";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            rivoraQrCanvases.set(qrType, canvas);
+          } finally {
+            URL.revokeObjectURL(svgUrl);
+          }
         }
         if (status) status.textContent = "दोनों स्थायी QR तैयार हैं। ये मूवी के UUID से जुड़े हैं और 12 घंटे की सीमा में नहीं आते।";
       } catch (error) {
-        if (status) status.textContent = "QR लाइब्रेरी लोड नहीं हुई। इंटरनेट कनेक्शन जाँचें और पेज रीफ्रेश करें।";
+        if (status) status.textContent = "QR तैयार नहीं हुआ: " + (error?.message || "सर्वर से QR प्राप्त नहीं हो सका।");
       }
     }
 
@@ -3984,4 +3987,3 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
 
 </body>
 </html>
-w
