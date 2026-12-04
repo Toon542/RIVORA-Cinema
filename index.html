@@ -2648,6 +2648,9 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       const cast=document.getElementById("detailCast"); cast.replaceChildren();
       (Array.isArray(movie.castMembers)?movie.castMembers:[]).forEach(person=>{const name=typeof person==="string"?person:(person?.name||person?.character||"");if(name){const chip=document.createElement("span");chip.textContent=name;cast.append(chip)}});
       if(!cast.children.length){const p=document.createElement("p");p.className="gallery-empty";p.textContent="Cast details unavailable.";cast.append(p)}
+      // Generate the two permanent card QR codes whenever a published movie's detail page opens.
+      // QR generation is isolated from the existing movie-detail and Mini Player workflows.
+      void rivoraRenderPermanentQrs(movie);
       loadMovieKnowledgeGraph(movie);
       const trailer=document.getElementById("detailTrailer");
       if(movie.trailerUrl && /^https:\/\//i.test(movie.trailerUrl)){trailer.href=movie.trailerUrl;trailer.hidden=false}else trailer.hidden=true;
