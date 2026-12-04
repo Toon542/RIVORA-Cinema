@@ -2545,6 +2545,55 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       return url.toString();
     }
 
+    async function rivoraLoadBrandLogo() {
+      const sourceLogo = document.querySelector("#globalTopCenterLogo img") ||
+        document.querySelector(".boot-logo1-wrap img") ||
+        document.querySelector(".qa-logo2-slot img");
+      if (!sourceLogo) throw new Error("RIVORA HUB logo page par nahi mila");
+      const logo = new Image();
+      logo.decoding = "async";
+      logo.src = sourceLogo.currentSrc || sourceLogo.src;
+      if (typeof logo.decode === "function") {
+        await logo.decode();
+      } else {
+        await new Promise((resolve, reject) => {
+          logo.onload = resolve;
+          logo.onerror = () => reject(new Error("RIVORA HUB logo load nahi hua"));
+        });
+      }
+      if (!logo.naturalWidth || !logo.naturalHeight) {
+        throw new Error("RIVORA HUB logo image khaali hai");
+      }
+      return logo;
+    }
+
+    function rivoraDrawLogoAtQrCenter(context, logo, size) {
+      // Keep the logo compact; QR itself is generated with H-level error correction.
+      const logoWidth = Math.round(size * 0.235);
+      const logoHeight = logoWidth * (logo.naturalHeight / logo.naturalWidth);
+      const pad = Math.round(size * 0.018);
+      const plateWidth = logoWidth + pad * 2;
+      const plateHeight = logoHeight + pad * 2;
+      const x = (size - plateWidth) / 2;
+      const y = (size - plateHeight) / 2;
+      const radius = Math.max(8, Math.round(size * 0.018));
+
+      context.save();
+      context.fillStyle = "#FFFFFF";
+      context.strokeStyle = "#E5E7EB";
+      context.lineWidth = Math.max(1, size * 0.003);
+      context.beginPath();
+      if (typeof context.roundRect === "function") {
+        context.roundRect(x, y, plateWidth, plateHeight, radius);
+      } else {
+        context.rect(x, y, plateWidth, plateHeight);
+      }
+      context.fill();
+      context.stroke();
+      context.drawImage(logo, x + pad, y + pad, logoWidth, logoHeight);
+      context.restore();
+    }
+
     async function rivoraRenderPermanentQrs(movie) {
       const status = document.getElementById("rivoraQrStatus");
       const movieId = String(movie?.movieId || movie?.id || "");
@@ -2553,6 +2602,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
         return;
       }
       try {
+        const brandLogo = await rivoraLoadBrandLogo();
         for (const qrType of ["knowledge_card", "premium_cinematic_card"]) {
           const canvasId = qrType === "knowledge_card" ? "rivoraKnowledgeQrCanvas" : "rivoraPremiumQrCanvas";
           const canvas = document.getElementById(canvasId);
@@ -2593,12 +2643,13 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
             context.fillStyle = "#FFFFFF";
             context.fillRect(0, 0, canvas.width, canvas.height);
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            rivoraDrawLogoAtQrCenter(context, brandLogo, canvas.width);
             rivoraQrCanvases.set(qrType, canvas);
           } finally {
             URL.revokeObjectURL(svgUrl);
           }
         }
-        if (status) status.textContent = "दोनों स्थायी QR तैयार हैं। ये मूवी के UUID से जुड़े हैं और 12 घंटे की सीमा में नहीं आते।";
+        if (status) status.textContent = "दोनों स्थायी QR तैयार हैं। बीच में RIVORA HUB लोगो जोड़ा गया है। ये मूवी के UUID से जुड़े हैं और 12 घंटे की सीमा में नहीं आते।";
       } catch (error) {
         if (status) status.textContent = "QR तैयार नहीं हुआ: " + (error?.message || "सर्वर से QR प्राप्त नहीं हो सका।");
       }
