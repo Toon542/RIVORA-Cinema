@@ -709,6 +709,7 @@ function clearSessionUI(message = "You are logged out.") {
   $("movieUploadPanel").classList.add("hidden");
   $("franchisePanel")?.classList.add("hidden");
   $("linkHealthPanel")?.classList.add("hidden");
+  $("cardsPanel")?.classList.add("hidden");
   $("previewSection").classList.add("hidden");
   $("logoutBtn").classList.add("hidden");
   $("adminPin").value = "";
@@ -1787,6 +1788,7 @@ $("loginBtn").addEventListener("click", async () => {
     $("movieUploadPanel").classList.remove("hidden");
     $("franchisePanel")?.classList.remove("hidden");
     $("linkHealthPanel")?.classList.remove("hidden");
+    $("cardsPanel")?.classList.remove("hidden");
     $("logoutBtn").classList.remove("hidden");
     // Reveal navigation only after the server confirms the asynchronous login.
     $("nexusSidebar")?.classList.remove("hidden");
