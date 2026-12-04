@@ -1708,6 +1708,25 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
 @media(prefers-reduced-motion:reduce){.rivora-genre-card{transition:none!important}.rivora-genre-card:hover{transform:none!important}}
 </style>
 
+
+<style id="rivora-mini-player-v1">
+  #rivoraMiniPlayer{position:fixed;right:22px;bottom:22px;width:min(430px,calc(100vw - 28px));z-index:99990;background:rgba(8,11,24,.97);border:1px solid rgba(190,24,93,.62);border-radius:16px;overflow:hidden;box-shadow:0 18px 55px rgba(0,0,0,.62),0 0 24px rgba(139,92,246,.2);backdrop-filter:blur(18px);color:#fff;}
+  #rivoraMiniPlayer[hidden]{display:none!important}
+  #rivoraMiniPlayer .rmp-head{min-height:44px;padding:8px 10px 8px 14px;display:flex;align-items:center;gap:8px;background:linear-gradient(100deg,rgba(46,21,59,.98),rgba(8,15,30,.98));}
+  #rivoraMiniPlayer .rmp-title{font-size:12px;font-weight:800;letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+  #rivoraMiniPlayer .rmp-control{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;min-width:30px;height:29px;padding:0 8px;font-size:14px;font-weight:800;line-height:1;}
+  #rivoraMiniPlayer .rmp-control:hover{background:rgba(190,24,93,.32);border-color:rgba(244,114,182,.65)}
+  #rivoraMiniPlayer .rmp-video{width:100%;aspect-ratio:16/9;background:#000;}
+  #rivoraMiniPlayer .rmp-video iframe{display:block;width:100%;height:100%;border:0;}
+  #rivoraMiniPlayer.is-mini{width:min(285px,calc(100vw - 24px));right:12px;bottom:12px;border-radius:13px;}
+  #rivoraMiniPlayer.is-mini .rmp-head{min-height:39px;padding:6px 8px 6px 10px;gap:6px}
+  #rivoraMiniPlayer.is-mini .rmp-title{font-size:11px}
+  #rivoraMiniPlayer.is-mini .rmp-control{height:27px;min-width:28px;padding:0 6px}
+  #rivoraMiniPlayer.is-mini .rmp-video{aspect-ratio:16/9}
+  @media(max-width:520px){#rivoraMiniPlayer{right:10px;bottom:10px;width:min(380px,calc(100vw - 20px))}#rivoraMiniPlayer.is-mini{width:min(250px,calc(100vw - 20px))}}
+  @media(prefers-reduced-motion:no-preference){#rivoraMiniPlayer{animation:rmpEnter .18s ease-out}@keyframes rmpEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}}
+</style>
+
 </head>
 <body data-rivora-design="obsidian-luxe-chroma-flux" data-rivora-build="18.2">
 
@@ -2029,6 +2048,17 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
     </section>
   </main>
 
+  <aside id="rivoraMiniPlayer" aria-label="RIVORA floating trailer player" hidden>
+    <div class="rmp-head">
+      <span class="rmp-title" id="rivoraMiniPlayerTitle">RIVORA Trailer</span>
+      <button class="rmp-control" id="rivoraPlayerSize" type="button" aria-label="Minimize player" title="Minimize">−</button>
+      <button class="rmp-control" id="rivoraPlayerMute" type="button" aria-label="Mute trailer" title="Mute">♫</button>
+      <button class="rmp-control" id="rivoraPlayerClose" type="button" aria-label="Close trailer player" title="Close">×</button>
+    </div>
+    <div class="rmp-video" id="rivoraYouTubeMount"></div>
+  </aside>
+
+
   <div class="series-detail-modal" id="seriesDetailModal" role="dialog" aria-modal="true" aria-labelledby="seriesDetailTitle" aria-hidden="true">
     <div class="series-detail-panel">
       <button class="series-detail-close" id="seriesDetailClose" type="button" aria-label="Close series details">×</button>
@@ -2231,7 +2261,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       const movie = movieData[title];
       if (!movie) return;
       if (movie.movieId) {
-        window.location.href = window.location.pathname + "?movie=" + encodeURIComponent(movie.movieId);
+        if (window.rivoraOpenMovieById) window.rivoraOpenMovieById(movie.movieId);
         return;
       }
       currentMovie = title;
@@ -2293,7 +2323,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
     function kgOpenMovie(movie) {
       const local = publishedDatabaseMovies.find(item => Number(item.tmdb_id) === Number(movie.id));
       if (local) {
-        window.location.href = window.location.pathname + "?movie=" + encodeURIComponent(local.id);
+        if (window.rivoraOpenMovieById) window.rivoraOpenMovieById(local.id);
         return;
       }
       if (movie.tmdb_url || movie.url) window.open(movie.tmdb_url || movie.url, "_blank", "noopener,noreferrer");
@@ -2544,7 +2574,36 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       refreshWatch(); watch.onclick=()=>{const list=getWatchlist();if(!list.includes(currentMovie)){list.push(currentMovie);if(saveWatchlist(list)){refreshWatch();document.getElementById("detailStatus").textContent="Added to your list on this browser."}}};
     }
 
-    document.getElementById("detailBackButton").addEventListener("click",()=>{window.location.href=window.location.pathname});
+    function rivoraReturnToMainView(updateHistory = true) {
+      const details = document.getElementById("movieDetailsPage");
+      const downloads = document.getElementById("downloadLinksPage");
+      if (details) details.hidden = true;
+      if (downloads) downloads.hidden = true;
+      document.querySelectorAll("main > section:not(#movieDetailsPage):not(#downloadLinksPage)").forEach(section => section.hidden = false);
+      const home = document.getElementById("home");
+      if (home) home.hidden = false;
+      if (updateHistory) {
+        try { window.history.pushState({}, "", window.location.pathname); } catch (_) {}
+      }
+      document.title = "RIVORA HUB — NITS";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    window.rivoraOpenMovieById = function(movieId, updateHistory = true) {
+      const selected = publishedDatabaseMovies.find(item => String(item.id) === String(movieId));
+      if (!selected) return false;
+      const movie = movieData[selected.title];
+      if (!movie) return false;
+      if (updateHistory) {
+        try { window.history.pushState({}, "", window.location.pathname + "?movie=" + encodeURIComponent(selected.id)); } catch (_) {}
+      }
+      renderFullMoviePage(movie);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return true;
+    };
+
+    window.rivoraReturnToMainView = rivoraReturnToMainView;
+    document.getElementById("detailBackButton").addEventListener("click",()=>rivoraReturnToMainView(true));
 
     function renderMovieGallery(movie) {
       const gallery = document.getElementById("movieGallery");
@@ -2994,7 +3053,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
           button.append(copy, score);
           button.setAttribute("aria-label", "Open " + (match.movie.title || "movie") + ", similarity " + match.score + " percent");
           button.addEventListener("click", () => {
-            window.location.href = window.location.pathname + "?movie=" + encodeURIComponent(match.movie.id);
+            if (window.rivoraOpenMovieById) window.rivoraOpenMovieById(match.movie.id);
           });
           similarRoot.append(button);
         });
@@ -3310,7 +3369,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       card.setAttribute("aria-pressed","false");
       card.addEventListener("click",()=>{if(selectedExploreGenres.has(name)){selectedExploreGenres.delete(name);card.setAttribute("aria-pressed","false")}else{selectedExploreGenres.add(name);card.setAttribute("aria-pressed","true")}applyGenreGradient([...selectedExploreGenres]);if(typeof filterDatabaseMovies==="function")filterDatabaseMovies();document.getElementById("movies").scrollIntoView({behavior:"smooth"});});genreRoot.append(card);
     });
-    function renderRankCards(rootId,items){const root=document.getElementById(rootId);root.replaceChildren();items.slice(0,10).forEach((movie,index)=>{const card=document.createElement("article");card.className="rivora-rank-card";card.tabIndex=0;card.setAttribute("role","link");const poster=document.createElement("div");poster.className="rivora-rank-poster";if(movie.posterUrl)poster.style.backgroundImage="linear-gradient(0deg,rgba(0,0,0,.58),transparent),url('"+movie.posterUrl.replace(/'/g,"%27")+"')";const rank=document.createElement("span");rank.className="rivora-rank-number";rank.textContent=String(index+1).padStart(2,"0");poster.append(rank);const copy=document.createElement("div");copy.className="rivora-rank-copy";const title=document.createElement("strong");title.textContent=movie.title;const meta=document.createElement("small");meta.textContent=[movie.year,movie.rating?"★ "+movie.rating:"Rating unavailable",movie.genres].filter(Boolean).join(" • ");copy.append(title,meta);card.append(poster,copy);const open=()=>{if(movie.movieId)window.location.href=window.location.pathname+"?movie="+encodeURIComponent(movie.movieId)};card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}});root.append(card)});if(!root.children.length){const p=document.createElement("p");p.className="download-empty";p.textContent="Published movies will appear here when available.";root.append(p)}}
+    function renderRankCards(rootId,items){const root=document.getElementById(rootId);root.replaceChildren();items.slice(0,10).forEach((movie,index)=>{const card=document.createElement("article");card.className="rivora-rank-card";card.tabIndex=0;card.setAttribute("role","link");const poster=document.createElement("div");poster.className="rivora-rank-poster";if(movie.posterUrl)poster.style.backgroundImage="linear-gradient(0deg,rgba(0,0,0,.58),transparent),url('"+movie.posterUrl.replace(/'/g,"%27")+"')";const rank=document.createElement("span");rank.className="rivora-rank-number";rank.textContent=String(index+1).padStart(2,"0");poster.append(rank);const copy=document.createElement("div");copy.className="rivora-rank-copy";const title=document.createElement("strong");title.textContent=movie.title;const meta=document.createElement("small");meta.textContent=[movie.year,movie.rating?"★ "+movie.rating:"Rating unavailable",movie.genres].filter(Boolean).join(" • ");copy.append(title,meta);card.append(poster,copy);const open=()=>{if(movie.movieId&&window.rivoraOpenMovieById)window.rivoraOpenMovieById(movie.movieId)};card.addEventListener("click",open);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}});root.append(card)});if(!root.children.length){const p=document.createElement("p");p.className="download-empty";p.textContent="Published movies will appear here when available.";root.append(p)}}
     const topTen=[...publishedItems].sort((a,b)=>(Number(b.rating)||0)-(Number(a.rating)||0)||(Number(b.year)||0)-(Number(a.year)||0));
     const trending=[...publishedItems].sort((a,b)=>{const da=Date.parse(publishedDatabaseMovies.find(x=>x.id===a.movieId)?.created_at||"")||0;const db=Date.parse(publishedDatabaseMovies.find(x=>x.id===b.movieId)?.created_at||"")||0;return db-da||(Number(b.rating)||0)-(Number(a.rating)||0)});
     renderRankCards("topTenGrid",topTen);renderRankCards("trendingGrid",trending);
@@ -3413,7 +3472,7 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
           meta.append(chip);
         });
         detailsButton.onclick = () => {
-          window.location.href = window.location.pathname + "?movie=" + encodeURIComponent(movie.id);
+          if (window.rivoraOpenMovieById) window.rivoraOpenMovieById(movie.id);
         };
         counter.textContent = String(activeIndex + 1).padStart(2, "0") + " / " + String(candidates.length).padStart(2, "0");
         Array.from(dotsRoot.children).forEach((dot, dotIndex) => {
@@ -3494,6 +3553,12 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
         document.getElementById("detailOverview").textContent = "This movie may have been unpublished or removed.";
       }
     }
+
+    window.addEventListener("popstate", () => {
+      const movieId = new URLSearchParams(window.location.search).get("movie");
+      if (movieId) window.rivoraOpenMovieById(movieId, false);
+      else window.rivoraReturnToMainView(false);
+    });
 
     const dynamicCards = Array.from(
       document.querySelectorAll("[data-database-movie='true']")
@@ -3810,6 +3875,152 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
   document.querySelectorAll('[data-go-home="true"]').forEach(link => {
     link.addEventListener("click", navigateToHomepage);
   });
+})();
+</script>
+
+
+<script id="rivora-mini-player-engine-v1">
+(function initRivoraMiniPlayer(){
+  "use strict";
+  const shell = document.getElementById("rivoraMiniPlayer");
+  const mount = document.getElementById("rivoraYouTubeMount");
+  const titleNode = document.getElementById("rivoraMiniPlayerTitle");
+  const sizeButton = document.getElementById("rivoraPlayerSize");
+  const muteButton = document.getElementById("rivoraPlayerMute");
+  const closeButton = document.getElementById("rivoraPlayerClose");
+  const trailerLink = document.getElementById("detailTrailer");
+  if (!shell || !mount || !trailerLink) return;
+
+  let player = null;
+  let apiPromise = null;
+  let session = 0;
+  let isMuted = false;
+
+  function extractYouTubeId(rawUrl){
+    try {
+      const url = new URL(rawUrl, window.location.href);
+      const host = url.hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] || null;
+      if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+        if (url.pathname === "/watch") return url.searchParams.get("v");
+        const match = url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{6,})/);
+        return match ? match[1] : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function loadYouTubeApi(){
+    if (window.YT && typeof window.YT.Player === "function") return Promise.resolve(window.YT);
+    if (apiPromise) return apiPromise;
+    apiPromise = new Promise((resolve, reject) => {
+      const previousReady = window.onYouTubeIframeAPIReady;
+      const scriptExists = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+      const script = scriptExists || document.createElement("script");
+      let settled = false;
+      const finish = () => { if (!settled) { settled = true; resolve(window.YT); } };
+      window.onYouTubeIframeAPIReady = function(){
+        try { if (typeof previousReady === "function") previousReady(); } catch (error) { console.warn("Existing YouTube API callback failed:", error); }
+        finish();
+      };
+      if (!scriptExists) {
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.onerror = () => { if (!settled) { settled = true; reject(new Error("YouTube player could not be loaded.")); } };
+        document.head.appendChild(script);
+      }
+      if (window.YT && typeof window.YT.Player === "function") finish();
+    });
+    return apiPromise;
+  }
+
+  function closePlayer(){
+    session++;
+    if (player) {
+      try { player.stopVideo(); } catch (_) {}
+      try { player.destroy(); } catch (_) {}
+      player = null;
+    }
+    mount.replaceChildren();
+    shell.hidden = true;
+    shell.classList.remove("is-mini");
+    sizeButton.textContent = "−";
+    sizeButton.title = "Minimize";
+    sizeButton.setAttribute("aria-label", "Minimize player");
+    isMuted = false;
+    muteButton.textContent = "♫";
+    muteButton.title = "Mute";
+    muteButton.setAttribute("aria-label", "Mute trailer");
+  }
+
+  async function openPlayer(rawUrl, movieTitle){
+    const videoId = extractYouTubeId(rawUrl);
+    if (!videoId) {
+      const status = document.getElementById("detailStatus");
+      if (status) status.textContent = "यह YouTube Trailer लिंक मान्य नहीं है। कृपया Admin में सही YouTube URL सेव करें।";
+      return;
+    }
+    closePlayer();
+    const thisSession = ++session;
+    shell.hidden = false;
+    titleNode.textContent = (movieTitle || "Movie") + " — Trailer";
+    mount.innerHTML = '<div id="rivoraYouTubePlayer"></div>';
+    try {
+      const YT = await loadYouTubeApi();
+      if (thisSession !== session || shell.hidden) return;
+      player = new YT.Player("rivoraYouTubePlayer", {
+        width: "100%",
+        height: "100%",
+        videoId,
+        playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: window.location.origin },
+        events: {
+          onReady: event => {
+            if (thisSession !== session || shell.hidden) { try { event.target.destroy(); } catch (_) {} return; }
+            try { event.target.playVideo(); } catch (_) {}
+          },
+          onError: event => {
+            if (thisSession === session) {
+              const status = document.getElementById("detailStatus");
+              if (status) status.textContent = "YouTube इस Trailer को Embed Player में चलाने की अनुमति नहीं दे रहा है (Error " + event.data + ").";
+            }
+          }
+        }
+      });
+    } catch (error) {
+      if (thisSession === session) {
+        closePlayer();
+        const status = document.getElementById("detailStatus");
+        if (status) status.textContent = "YouTube Player लोड नहीं हो पाया। इंटरनेट कनेक्शन जाँचें और दोबारा प्रयास करें।";
+        console.warn("RIVORA YouTube player error:", error);
+      }
+    }
+  }
+
+  trailerLink.addEventListener("click", event => {
+    event.preventDefault();
+    openPlayer(trailerLink.href, document.getElementById("detailTitle")?.textContent || "Movie");
+  });
+
+  sizeButton.addEventListener("click", () => {
+    const mini = shell.classList.toggle("is-mini");
+    sizeButton.textContent = mini ? "□" : "−";
+    sizeButton.title = mini ? "Expand" : "Minimize";
+    sizeButton.setAttribute("aria-label", mini ? "Expand player" : "Minimize player");
+  });
+
+  muteButton.addEventListener("click", () => {
+    if (!player) return;
+    try {
+      if (isMuted) { player.unMute(); muteButton.textContent = "♫"; muteButton.title = "Mute"; muteButton.setAttribute("aria-label", "Mute trailer"); }
+      else { player.mute(); muteButton.textContent = "×♫"; muteButton.title = "Unmute"; muteButton.setAttribute("aria-label", "Unmute trailer"); }
+      isMuted = !isMuted;
+    } catch (_) {}
+  });
+  closeButton.addEventListener("click", closePlayer);
+
+  // Leaving the tab/app stops and destroys playback. Returning never resumes it.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) closePlayer(); });
+  window.addEventListener("pagehide", closePlayer);
 })();
 </script>
 
