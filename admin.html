@@ -204,6 +204,7 @@ button{border-radius:8px}input,textarea,select{border-radius:8px}label{font-size
   <button class="nexus-nav" data-view="shortner" type="button"><span>↗</span> URL Shortner</button>
   <button class="nexus-nav" data-view="linkHealth" type="button"><span>⌁</span> Link Health <i>NEW</i></button>
   <button class="nexus-nav" data-view="franchise" type="button"><span>◎</span> Franchise Explorer</button>
+  <button class="nexus-nav" data-view="cards" type="button"><span>▣</span> Knowledge Cards & QR <i>NEW</i></button>
   <div class="nexus-side-status"><span class="nexus-pulse"></span><div><b>RIVORA CORE</b><small>ADMIN SESSION ACTIVE</small></div></div>
 </aside>
 
@@ -569,6 +570,55 @@ https://your-image-host.example/screenshot-2.jpg"></textarea></div>
   <div class="link-health-pagination"><button class="secondary" id="linkHealthPrevBtn" type="button">← PREVIOUS</button><span id="linkHealthPageLabel">Page 1</span><button class="secondary" id="linkHealthNextBtn" type="button">NEXT →</button></div>
   <h3 class="link-health-subtitle">RECENT SCAN HISTORY</h3>
   <div id="linkHealthRuns" class="link-health-runs"></div>
+</section>
+
+
+<style>
+.card-admin-subpanel{margin-top:18px;padding:16px;border:1px solid var(--border);border-radius:12px;background:#0c1325}
+.card-admin-subpanel h3{font-size:16px;color:var(--cyan)}
+.card-admin-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.card-admin-actions button{flex:1;min-width:190px;font-size:11px}
+.card-admin-list{display:grid;gap:10px;margin-top:12px}
+.card-admin-item{padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);min-width:0}
+.card-admin-item h4{font-size:14px;overflow-wrap:anywhere}
+.card-admin-item p{margin-top:6px;color:var(--muted);font-size:11px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
+.card-admin-item .library-actions{margin-top:10px}
+.card-admin-result{margin-top:12px;padding:12px;border:1px solid rgba(66,217,255,.35);border-radius:9px;background:#071a2a;color:var(--text);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.card-admin-result code{color:var(--cyan);word-break:break-all}
+@media(max-width:520px){.card-admin-subpanel{padding:12px}.card-admin-actions button{width:100%;flex-basis:100%}}
+</style>
+
+<section class="panel hidden" id="cardsPanel">
+  <div class="topline"><h2>13 / KNOWLEDGE CARDS & QR CONNECT</h2><span class="spacer"></span><span class="pill">ADMIN ONLY</span></div>
+  <p class="notice">Manage published-movie Knowledge Card data and the QR registry. Card generation currently saves a metadata snapshot; visual 3D rendering, PNG export, authenticated personal collection and automatic background retry processing are separate implementation stages.</p>
+  <div class="card-admin-subpanel">
+    <div class="topline"><h3>Knowledge Card Generator</h3><span class="spacer"></span><button class="secondary" id="cardAdminRefreshBtn" type="button">↻ REFRESH</button></div>
+    <label for="cardAdminMovieSelect">Published movie</label>
+    <select id="cardAdminMovieSelect"><option value="">Loading published movies…</option></select>
+    <div class="card-admin-actions">
+      <button class="secondary" id="cardAdminGenerateKnowledgeBtn" type="button">＋ GENERATE KNOWLEDGE CARD</button>
+      <button class="secondary" id="cardAdminGeneratePremiumBtn" type="button">＋ GENERATE PREMIUM CARD</button>
+    </div>
+    <label for="cardAdminStatusFilter">Card status</label>
+    <select id="cardAdminStatusFilter"><option value="all">All statuses</option><option value="pending">Pending</option><option value="generating">Generating</option><option value="ready">Ready</option><option value="failed">Failed</option></select>
+    <p class="status" id="cardAdminStatus" aria-live="polite">Knowledge Card controls load after secure admin login.</p>
+    <div class="card-admin-list" id="cardAdminList"></div>
+  </div>
+  <div class="card-admin-subpanel">
+    <div class="topline"><h3>QR Gallery & Generator</h3><span class="spacer"></span><button class="secondary" id="qrAdminRefreshBtn" type="button">↻ REFRESH</button></div>
+    <label for="qrAdminMovieSelect">Published movie for new QR</label>
+    <select id="qrAdminMovieSelect"><option value="">Loading published movies…</option></select>
+    <div class="card-admin-actions">
+      <button class="secondary" id="qrAdminTemporaryBtn" type="button">＋ CREATE 12-HOUR SHARE LINK</button>
+      <button class="secondary" id="qrAdminKnowledgeBtn" type="button">＋ ENSURE KNOWLEDGE CARD QR</button>
+      <button class="secondary" id="qrAdminPremiumBtn" type="button">＋ ENSURE PREMIUM CARD QR</button>
+    </div>
+    <div class="card-admin-result hidden" id="qrAdminCreatedResult"></div>
+    <label for="qrAdminFilter">QR status</label>
+    <select id="qrAdminFilter"><option value="all">All QR codes</option><option value="active">Active temporary</option><option value="expired">Expired temporary</option><option value="permanent">Permanent card QR</option></select>
+    <p class="status" id="qrAdminStatus" aria-live="polite">QR Gallery loads after secure admin login.</p>
+    <div class="card-admin-list" id="qrAdminList"></div>
+  </div>
 </section>
 
 </main>
@@ -2917,7 +2967,8 @@ window.addEventListener("pageshow", () => {
   assetStudio:['assetStudioPanel'],
   shortner:['urlShortnerPanel'],
   franchise:['franchisePanel'],
-  linkHealth:['linkHealthPanel']
+  linkHealth:['linkHealthPanel'],
+  cards:['cardsPanel']
  };
  const allPanels=Object.values(views).flat();
  function showView(name){
@@ -2929,6 +2980,7 @@ window.addEventListener("pageshow", () => {
   if(name==='requests' && typeof loadMovieRequests==='function') loadMovieRequests();
   if(name==='ai' && typeof loadAIMovieIntelligence==='function' && !document.getElementById('aiTrendingList')?.children.length) loadAIMovieIntelligence();
   if(name==='shortner' && typeof loadShortUrls==='function') loadShortUrls();
+  if(name==='cards' && typeof window.rivoraLoadCardsAdmin==='function') window.rivoraLoadCardsAdmin().catch(error=>{const el=document.getElementById('cardAdminStatus');if(el)el.textContent=error.message||'Could not load card tools.';});
   window.scrollTo({top:0,behavior:'smooth'});
  }
  sidebar?.querySelectorAll('.nexus-nav').forEach(btn=>btn.addEventListener('click',()=>showView(btn.dataset.view)));
@@ -3372,6 +3424,116 @@ window.addEventListener("pageshow", () => {
   el("linkHealthPrevBtn").addEventListener("click", () => { if (page > 0) { page--; loadReport(); } });
   el("linkHealthNextBtn").addEventListener("click", () => { if ((page + 1) * PAGE_SIZE < total) { page++; loadReport(); } });
   document.querySelector('[data-view="linkHealth"]')?.addEventListener("click", () => { if (adminSessionToken) loadReport(); });
+})();
+</script>
+
+
+<script>
+// KNOWLEDGE CARDS + QR CONNECT ADMIN UI. All privileged operations use the existing admin session.
+(() => {
+  const el = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const api = async (action, payload={}) => {
+    if (!adminSessionToken) throw new Error('Admin session expired. Please log in again.');
+    const result = await postJson(ADMIN_URL, {action, ...payload}, adminSessionToken, true);
+    if (result?.success === false || result?.error) throw new Error(result.error || 'Request failed.');
+    return result;
+  };
+  let publishedMovies = [];
+  async function loadPublishedMovies(){
+    publishedMovies = []; let offset = 0;
+    while (offset < 1000) {
+      const result = await api('list_movies',{limit:100,offset,status:'published',sort_by:'title',sort_order:'asc'});
+      const rows = Array.isArray(result.movies) ? result.movies.filter(m=>m && m.status==='published' && m.id) : [];
+      publishedMovies.push(...rows); offset += rows.length;
+      if (rows.length < 100) break;
+    }
+    for (const id of ['cardAdminMovieSelect','qrAdminMovieSelect']) {
+      const select=el(id); if(!select) continue;
+      const old=select.value; select.replaceChildren(new Option('Select a published movie',''));
+      publishedMovies.forEach(m=>select.add(new Option(`${m.title||'Untitled'}${m.release_year?' ('+m.release_year+')':''}`,m.id)));
+      if(publishedMovies.some(m=>m.id===old)) select.value=old;
+    }
+  }
+  function empty(host,message){host.replaceChildren();const p=document.createElement('p');p.className='notice';p.textContent=message;host.append(p);}
+  function renderCards(cards){
+    const host=el('cardAdminList');host.replaceChildren();
+    if(!cards.length){empty(host,'No Knowledge Cards match this status.');return;}
+    cards.forEach(card=>{
+      const item=document.createElement('article');item.className='card-admin-item';
+      const movie=card.movie||{};const title=movie.title||card.card_data?.title||'Unknown movie';
+      const heading=document.createElement('h4');heading.textContent=title+' · '+(card.card_type==='premium_cinematic_card'?'Premium Cinematic Card':'Knowledge Card');
+      const detail=document.createElement('p');detail.textContent=`Status: ${card.generation_status||'unknown'} · Version: ${card.card_version||0} · Attempts: ${card.generation_attempts||0} · Movie UUID: ${card.movie_id||''}`;
+      item.append(heading,detail);
+      if(card.last_error){const error=document.createElement('p');error.textContent='Last error: '+card.last_error;item.append(error);}
+      const actions=document.createElement('div');actions.className='library-actions';
+      if(card.generation_status==='failed'){
+        const retry=document.createElement('button');retry.className='secondary';retry.type='button';retry.textContent='MOVE TO PENDING';retry.addEventListener('click',async()=>{retry.disabled=true;try{await api('card_admin_retry',{card_id:card.id});setStatus('cardAdminStatus',title+' moved to Pending. Automatic processing is not installed yet; use Generate after the renderer/worker is available.','success');await loadCards();}catch(e){setStatus('cardAdminStatus',e.message,'error');retry.disabled=false;}});actions.append(retry);
+      }
+      item.append(actions);host.append(item);
+    });
+  }
+  async function loadCards(){
+    setStatus('cardAdminStatus','Loading Knowledge Cards…');
+    const status=el('cardAdminStatusFilter').value;
+    const result=await api('card_admin_list',{status});
+    renderCards(Array.isArray(result.cards)?result.cards:[]);
+    setStatus('cardAdminStatus',`Loaded ${(result.cards||[]).length} card records. Status filter: ${status}.`,'success');
+  }
+  async function generateCard(cardType){
+    const movieId=el('cardAdminMovieSelect').value;
+    if(!movieId){setStatus('cardAdminStatus','पहले एक Published movie चुनें।','error');return;}
+    const buttons=[el('cardAdminGenerateKnowledgeBtn'),el('cardAdminGeneratePremiumBtn')];buttons.forEach(b=>b.disabled=true);
+    try{const result=await api('card_admin_generate',{movie_id:movieId,card_type:cardType});setStatus('cardAdminStatus',`${cardType==='knowledge_card'?'Knowledge Card':'Premium Cinematic Card'} metadata snapshot saved. Version ${result.card?.card_version||'—'}.`,'success');await loadCards();}
+    catch(e){setStatus('cardAdminStatus',e.message,'error');}
+    finally{buttons.forEach(b=>b.disabled=false);}
+  }
+  function renderQrs(items){
+    const host=el('qrAdminList');host.replaceChildren();
+    if(!items.length){empty(host,'No QR codes match this filter.');return;}
+    items.forEach(qr=>{
+      const item=document.createElement('article');item.className='card-admin-item';
+      const movie=qr.movie||{};const type=qr.qr_type==='knowledge_card'?'Knowledge Card':qr.qr_type==='premium_cinematic_card'?'Premium Cinematic Card':'Temporary Share';
+      const h=document.createElement('h4');h.textContent=(movie.title||'Unknown movie')+' · '+type;
+      const p=document.createElement('p');p.textContent=`State: ${qr.state} · Scans: ${qr.scan_count||0} · Created: ${qr.created_at?new Date(qr.created_at).toLocaleString(): '—'} · Movie UUID: ${qr.movie_id||''}`;
+      item.append(h,p);
+      if(qr.expires_at){const expiry=document.createElement('p');expiry.textContent='Expires: '+new Date(qr.expires_at).toLocaleString();item.append(expiry);}
+      if(qr.path){const path=document.createElement('p');path.textContent='QR path: '+qr.path;item.append(path);}
+      host.append(item);
+    });
+  }
+  async function loadQrs(){
+    setStatus('qrAdminStatus','Loading QR Gallery…');
+    const filter=el('qrAdminFilter').value;
+    const result=await api('qr_admin_list',{filter});
+    renderQrs(Array.isArray(result.items)?result.items:[]);
+    setStatus('qrAdminStatus',`Loaded ${(result.items||[]).length} QR records. Filter: ${filter}.`,'success');
+  }
+  async function createQr(action,payload){
+    const btns=['qrAdminTemporaryBtn','qrAdminKnowledgeBtn','qrAdminPremiumBtn'].map(el);
+    const movieId=el('qrAdminMovieSelect').value;
+    if(!movieId){setStatus('qrAdminStatus','पहले एक Published movie चुनें।','error');return;}
+    btns.forEach(b=>b.disabled=true);el('qrAdminCreatedResult').classList.add('hidden');
+    try{
+      const result=await api(action,{movie_id:movieId,...payload});
+      const qr=result.qr||{};const path=qr.path||'';
+      const resultBox=el('qrAdminCreatedResult');resultBox.classList.remove('hidden');
+      const label=action==='qr_create_temporary'?'Temporary share link created. It expires after 12 hours; QR image rendering is a separate step.':'Permanent QR record ensured for this movie/card type.';
+      resultBox.innerHTML=`<strong>${esc(label)}</strong><br>QR path: <code>${esc(path)}</code>${qr.token?`<br>Temporary token: <code>${esc(qr.token)}</code><br><small>Keep this token private; it is needed to construct the temporary share URL.</small>`:''}`;
+      setStatus('qrAdminStatus','QR operation completed successfully.','success');await loadQrs();
+    }catch(e){setStatus('qrAdminStatus',e.message,'error');}
+    finally{btns.forEach(b=>b.disabled=false);}
+  }
+  el('cardAdminRefreshBtn')?.addEventListener('click',async()=>{try{await loadPublishedMovies();await loadCards();}catch(e){setStatus('cardAdminStatus',e.message,'error');}});
+  el('cardAdminStatusFilter')?.addEventListener('change',()=>loadCards().catch(e=>setStatus('cardAdminStatus',e.message,'error')));
+  el('cardAdminGenerateKnowledgeBtn')?.addEventListener('click',()=>generateCard('knowledge_card'));
+  el('cardAdminGeneratePremiumBtn')?.addEventListener('click',()=>generateCard('premium_cinematic_card'));
+  el('qrAdminRefreshBtn')?.addEventListener('click',()=>loadQrs().catch(e=>setStatus('qrAdminStatus',e.message,'error')));
+  el('qrAdminFilter')?.addEventListener('change',()=>loadQrs().catch(e=>setStatus('qrAdminStatus',e.message,'error')));
+  el('qrAdminTemporaryBtn')?.addEventListener('click',()=>createQr('qr_create_temporary',{}));
+  el('qrAdminKnowledgeBtn')?.addEventListener('click',()=>createQr('qr_ensure_permanent',{qr_type:'knowledge_card'}));
+  el('qrAdminPremiumBtn')?.addEventListener('click',()=>createQr('qr_ensure_permanent',{qr_type:'premium_cinematic_card'}));
+  window.rivoraLoadCardsAdmin=async()=>{await loadPublishedMovies();await Promise.all([loadCards(),loadQrs()]);};
 })();
 </script>
 
