@@ -2543,12 +2543,31 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
       if (window.QRCode && typeof window.QRCode.toCanvas === "function") return Promise.resolve(window.QRCode);
       if (rivoraQrLibraryPromise) return rivoraQrLibraryPromise;
       rivoraQrLibraryPromise = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";
-        script.async = true;
-        script.onload = () => window.QRCode && typeof window.QRCode.toCanvas === "function" ? resolve(window.QRCode) : reject(new Error("QR library did not initialize"));
-        script.onerror = () => reject(new Error("QR library could not be loaded"));
-        document.head.append(script);
+        // Try independent public CDNs. A blocked first CDN must not leave both QR canvases blank.
+        const sources = [
+          "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.4/qrcode.min.js",
+          "https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js"
+        ];
+        let index = 0;
+        const tryNext = () => {
+          if (window.QRCode && typeof window.QRCode.toCanvas === "function") { resolve(window.QRCode); return; }
+          if (index >= sources.length) { reject(new Error("QR library could not be loaded from available CDNs")); return; }
+          const script = document.createElement("script");
+          script.src = sources[index++];
+          script.async = true;
+          script.onload = () => {
+            if (window.QRCode && typeof window.QRCode.toCanvas === "function") resolve(window.QRCode);
+            else { script.remove(); tryNext(); }
+          };
+          script.onerror = () => { script.remove(); tryNext(); };
+          document.head.append(script);
+        };
+        tryNext();
+      }).catch(error => {
+        // Permit a later page retry instead of caching a permanently rejected promise.
+        rivoraQrLibraryPromise = null;
+        throw error;
       });
       return rivoraQrLibraryPromise;
     }
@@ -2578,19 +2597,44 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
         }
         if (status) status.textContent = "दोनों स्थायी QR तैयार हैं। ये मूवी के UUID से जुड़े हैं और 12 घंटे की सीमा में नहीं आते।";
       } catch (error) {
-        if (status) status.textContent = "QR तैयार नहीं हो पाया। इंटरनेट कनेक्शन जाँचकर पेज दोबारा खोलें।";
+        if (status) status.textContent = "QR लाइब्रेरी लोड नहीं हुई। इंटरनेट कनेक्शन जाँचें और पेज रीफ्रेश करें।";
       }
     }
 
     document.querySelectorAll("[data-rivora-qr-download]").forEach(button => {
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         const type = button.getAttribute("data-rivora-qr-download");
+        const status = document.getElementById("rivoraQrStatus");
         const canvas = rivoraQrCanvases.get(type);
-        if (!canvas) { const status = document.getElementById("rivoraQrStatus"); if (status) status.textContent = "पहले QR तैयार होने दें।"; return; }
-        const link = document.createElement("a");
-        link.download = "RIVORA-" + type.replaceAll("_", "-") + "-QR.png";
-        link.href = canvas.toDataURL("image/png");
-        link.click();
+        if (!canvas || !canvas.width || !canvas.height) {
+          if (status) status.textContent = "QR अभी तैयार नहीं हुआ है। पेज रीफ्रेश करके कुछ सेकंड बाद फिर प्रयास करें।";
+          return;
+        }
+        const filename = "RIVORA-" + type.replaceAll("_", "-") + "-QR.png";
+        try {
+          const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("PNG conversion failed")), "image/png"));
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = filename;
+          link.style.display = "none";
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+          if (status) status.textContent = "PNG डाउनलोड शुरू हो गया है।";
+        } catch (_) {
+          try {
+            const link = document.createElement("a");
+            link.href = canvas.toDataURL("image/png");
+            link.download = filename;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          } catch (_) {
+            if (status) status.textContent = "PNG डाउनलोड नहीं हो पाया। QR तैयार होने के बाद दोबारा प्रयास करें।";
+          }
+        }
       });
     });
 
@@ -3940,3 +3984,4 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.17),transpare
 
 </body>
 </html>
+w
